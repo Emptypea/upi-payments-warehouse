@@ -1,0 +1,37 @@
+state_slug,state_name,state_abbr,state_type,region
+andaman-&-nicobar-islands,Andaman & Nicobar Islands,AN,Union Territory,Southern
+andhra-pradesh,Andhra Pradesh,AP,State,Southern
+arunachal-pradesh,Arunachal Pradesh,AR,State,North-Eastern
+assam,Assam,AS,State,North-Eastern
+bihar,Bihar,BR,State,Eastern
+chandigarh,Chandigarh,CH,Union Territory,Northern
+chhattisgarh,Chhattisgarh,CG,State,Central
+dadra-&-nagar-haveli-&-daman-&-diu,Dadra & Nagar Haveli and Daman & Diu,DD,Union Territory,Western
+delhi,Delhi,DL,Union Territory,Northern
+goa,Goa,GA,State,Western
+gujarat,Gujarat,GJ,State,Western
+haryana,Haryana,HR,State,Northern
+himachal-pradesh,Himachal Pradesh,HP,State,Northern
+jammu-&-kashmir,Jammu & Kashmir,JK,Union Territory,Northern
+jharkhand,Jharkhand,JH,State,Eastern
+karnataka,Karnataka,KA,State,Southern
+kerala,Kerala,KL,State,Southern
+ladakh,Ladakh,LA,Union Territory,Northern
+lakshadweep,Lakshadweep,LD,Union Territory,Southern
+madhya-pradesh,Madhya Pradesh,MP,State,Central
+maharashtra,Maharashtra,MH,State,Western
+manipur,Manipur,MN,State,North-Eastern
+meghalaya,Meghalaya,ML,State,North-Eastern
+mizoram,Mizoram,MZ,State,North-Eastern
+nagaland,Nagaland,NL,State,North-Eastern
+odisha,Odisha,OD,State,Eastern
+puducherry,Puducherry,PY,Union Territory,Southern
+punjab,Punjab,PB,State,Northern
+rajasthan,Rajasthan,RJ,State,Northern
+sikkim,Sikkim,SK,State,North-Eastern
+tamil-nadu,Tamil Nadu,TN,State,Southern
+telangana,Telangana,TG,State,Southern
+tripura,Tripura,TR,State,North-Eastern
+uttar-pradesh,Uttar Pradesh,UP,State,Central
+uttarakhand,Uttarakhand,UK,State,Central
+west-bengal,West Bengal,WB,State,Eastern

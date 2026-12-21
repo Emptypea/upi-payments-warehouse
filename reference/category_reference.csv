@@ -1,0 +1,4 @@
+category_name,payment_type,is_merchant_payment,description
+P2P,P2P,false,Peer-to-peer transfers between individuals
+Retail,P2M,true,Person-to-merchant payments at retail / online merchants
+Utility,P2M,true,Recharges and bill payments (utilities treated as merchant payments)

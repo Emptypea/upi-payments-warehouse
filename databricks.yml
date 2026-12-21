@@ -1,0 +1,47 @@
+# Databricks Asset Bundle: deploys the notebooks + code and a 6-task job.
+#   databricks bundle validate
+#   databricks bundle deploy -t dev
+#   databricks bundle run upi_warehouse_pipeline -t dev
+bundle:
+  name: upi-payments-warehouse
+
+variables:
+  catalog:
+    description: Unity Catalog catalog to build the warehouse in
+    default: main
+
+resources:
+  jobs:
+    upi_warehouse_pipeline:
+      name: upi-warehouse-pipeline
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+      schedule:
+        # PhonePe publishes quarterly; a weekly refresh picks up new quarters.
+        quartz_cron_expression: "0 0 6 ? * MON"
+        timezone_id: Asia/Kolkata
+        pause_status: PAUSED
+      tasks:
+        - task_key: ingest_raw
+          notebook_task: {notebook_path: ./notebooks/00_ingest_raw.py}
+        - task_key: bronze
+          depends_on: [{task_key: ingest_raw}]
+          notebook_task: {notebook_path: ./notebooks/01_bronze.py}
+        - task_key: silver
+          depends_on: [{task_key: bronze}]
+          notebook_task: {notebook_path: ./notebooks/02_silver.py}
+        - task_key: gold
+          depends_on: [{task_key: silver}]
+          notebook_task: {notebook_path: ./notebooks/03_gold.py}
+        - task_key: data_quality
+          depends_on: [{task_key: gold}]
+          notebook_task: {notebook_path: ./notebooks/04_data_quality.py}
+        - task_key: insights
+          depends_on: [{task_key: data_quality}]
+          notebook_task: {notebook_path: ./notebooks/05_insights.py}
+
+targets:
+  dev:
+    mode: development
+    default: true

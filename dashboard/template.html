@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPI Payments Analytics Warehouse</title>
+<meta name="claude:search" content="Interactive BI dashboard of PhonePe Pulse UPI payments data from 2018 to 2026. Filter by region and quarter to see transaction volume, value, average transaction value, merchant payment share, state and district rankings, geographic concentration and an adoption heatmap, plus data quality check results.">
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+  --delta-up: #006c10; --delta-down: #c22f30;
+  --seq-0: #cce3fd; --seq-1: #9dc8f7; --seq-2: #6aabf1; --seq-3: #338ced; --seq-4: #2370cd; --seq-5: #1757ac; --seq-6: #0e3d7e;
+  --hover-wash: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+    --delta-up: #53c556; --delta-down: #eb6263;
+    --seq-0: #0e3d7e; --seq-1: #1757ac; --seq-2: #2370cd; --seq-3: #338ced; --seq-4: #6aabf1; --seq-5: #9dc8f7; --seq-6: #cce3fd;
+    --hover-wash: rgba(255,255,255,0.06);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+  --series-1: #338ced; --series-2: #e76624; --series-3: #00a888;
+  --delta-up: #53c556; --delta-down: #eb6263;
+  --seq-0: #0e3d7e; --seq-1: #1757ac; --seq-2: #2370cd; --seq-3: #338ced; --seq-4: #6aabf1; --seq-5: #9dc8f7; --seq-6: #cce3fd;
+  --hover-wash: rgba(255,255,255,0.06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+.viz-root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--page); color: var(--text-primary);
+  min-height: 100vh; padding: 24px; font-size: 14px; line-height: 1.4; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+header h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+header p { margin: 0; color: var(--text-secondary); }
+.filters { display: flex; gap: 16px; align-items: end; flex-wrap: wrap; margin: 20px 0 16px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-secondary); }
+select, button { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover, select:hover { background: var(--hover-wash); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.theme-toggle { margin-left: auto; }
+.kpis { display: grid; grid-template-columns: 1.6fr repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
+.tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.tile .label { color: var(--text-secondary); font-size: 12px; }
+.tile .value { font-size: 24px; font-weight: 600; margin-top: 6px; }
+.tile.hero .value { font-size: 48px; line-height: 1.05; }
+.tile .delta { font-size: 12px; margin-top: 4px; color: var(--text-secondary); }
+.delta .up { color: var(--delta-up); font-weight: 600; } .delta .down { color: var(--delta-down); font-weight: 600; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card.wide { grid-column: 1 / -1; }
+.card-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 8px; }
+.card h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card .sub { color: var(--text-secondary); font-size: 12px; margin-top: 2px; }
+.card-tools { display: flex; gap: 8px; flex-shrink: 0; }
+.card-tools button, .card-tools select { font-size: 12px; padding: 4px 8px; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-secondary); margin: 4px 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.legend i.line { height: 2px; width: 14px; border-radius: 1px; }
+.chart { width: 100%; position: relative; }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg text.lbl { fill: var(--text-primary); }
+.tbl { max-height: 320px; overflow: auto; margin-top: 8px; display: none; }
+.tbl.open { display: block; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 4px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-secondary); font-weight: 500; position: sticky; top: 0; background: var(--surface-1); }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); display: none; min-width: 140px; }
+#tip .t { color: var(--text-secondary); margin-bottom: 4px; }
+#tip .r { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+#tip .r b { font-weight: 600; color: var(--text-primary); }
+#tip .r span { color: var(--text-secondary); display: inline-flex; align-items: center; gap: 6px; }
+#tip .k { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.status svg { flex-shrink: 0; }
+.notes { color: var(--text-secondary); font-size: 12px; margin-top: 20px; }
+.notes li { margin: 2px 0; }
+.hm-scale { display: flex; align-items: center; gap: 2px; font-size: 11px; color: var(--text-secondary); margin: 4px 0 8px; }
+.hm-scale i { width: 28px; height: 10px; display: inline-block; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } .tile.hero { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <h1>UPI Payments Analytics Warehouse</h1>
+    <p id="subtitle"></p>
+  </header>
+
+  <div class="filters">
+    <label>Region <select id="f-region"></select></label>
+    <label>Quarter <select id="f-quarter"></select></label>
+    <button class="theme-toggle" id="theme-btn" type="button">Toggle dark mode</button>
+  </div>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <div class="card" data-chart="volume">
+      <div class="card-head"><div><h2>Quarterly transactions</h2><div class="sub">Number of UPI transactions per quarter</div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card" data-chart="atv">
+      <div class="card-head"><div><h2>Average transaction value</h2><div class="sub">Total value ÷ number of transactions (₹)</div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card" data-chart="mix">
+      <div class="card-head"><div><h2>Payment mix by category</h2><div class="sub">Share of transaction count. Retail and Utility are merchant (P2M) payments</div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="legend" id="mix-legend"></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card" data-chart="conc">
+      <div class="card-head"><div><h2>Geographic and merchant concentration</h2><div class="sub">How concentrated activity is across districts. Merchant data before 2019 covers few states, so read early values with care</div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="legend" id="conc-legend"></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card" data-chart="states">
+      <div class="card-head"><div><h2>States and union territories</h2><div class="sub" id="states-sub"></div></div>
+        <div class="card-tools">
+          <select id="state-metric" aria-label="State metric">
+            <option value="c">Transactions</option><option value="a">Value (₹)</option><option value="atv">Avg transaction value</option>
+            <option value="ms">Merchant payment share</option><option value="yoy">YoY growth in transactions</option><option value="tpu">Transactions per registered user</option>
+          </select>
+          <button type="button" data-table>Table</button></div></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card" data-chart="districts">
+      <div class="card-head"><div><h2>Top 20 districts by transactions</h2><div class="sub" id="districts-sub"></div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card wide" data-chart="heat">
+      <div class="card-head"><div><h2>Adoption intensity</h2><div class="sub">Quarterly transactions per registered user, Q4 of each year (2026: latest quarter)</div></div>
+        <div class="card-tools"><button type="button" data-table>Table</button></div></div>
+      <div class="hm-scale" id="hm-scale"></div>
+      <div class="chart"></div><div class="tbl"></div>
+    </div>
+    <div class="card wide" data-chart="dq">
+      <div class="card-head"><div><h2>Data quality checks</h2><div class="sub">Latest pipeline run. Error-severity failures stop the job; warnings are recorded</div></div></div>
+      <div id="dq"></div>
+    </div>
+  </section>
+
+  <ul class="notes">
+    <li>Source: PhonePe Pulse open data (CDLA-Permissive-2.0). Figures cover PhonePe's UPI transactions only, not all UPI in India.</li>
+    <li>Value and average transaction value come from district-level map files; the category split comes from state-level aggregated files. The two agree to within 1% (checked by the pipeline).</li>
+    <li>Registered users and merchants are cumulative counts as published. Merchant counts are missing for some smaller states in 2018–19.</li>
+    <li>Cr = crore (10 million). L Cr = lakh crore (1 trillion).</li>
+  </ul>
+</div>
+<div id="tip" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const NS = "http://www.w3.org/2000/svg";
+const $ = (s, r = document) => r.querySelector(s);
+const css = v => getComputedStyle($(".viz-root")).getPropertyValue(v).trim();
+
+// ---------- formatting ----------
+const fmtCount = n => n == null ? "–" : n >= 1e7 ? (n / 1e7).toLocaleString("en-IN", {maximumFractionDigits: n >= 1e9 ? 0 : 1}) + " Cr"
+  : n >= 1e5 ? (n / 1e5).toLocaleString("en-IN", {maximumFractionDigits: 1}) + " L" : Math.round(n).toLocaleString("en-IN");
+const fmtCr = cr => cr == null ? "–" : cr >= 1e5 ? "₹" + (cr / 1e5).toLocaleString("en-IN", {maximumFractionDigits: 2}) + " L Cr"
+  : "₹" + cr.toLocaleString("en-IN", {maximumFractionDigits: 0}) + " Cr";
+const fmtINR = v => v == null || !isFinite(v) ? "–" : "₹" + Math.round(v).toLocaleString("en-IN");
+const fmtPct = (v, d = 1) => v == null || !isFinite(v) ? "–" : (v * 100).toFixed(d) + "%";
+const fmtNum = (v, d = 1) => v == null || !isFinite(v) ? "–" : v.toLocaleString("en-IN", {maximumFractionDigits: d});
+
+// ---------- data model ----------
+const Q = DATA.quarters;                      // index = quarter_seq - 1
+const STATES = new Map(DATA.states.map(([k, name, abbr, region]) => [k, {k, name, abbr, region}]));
+const REGIONS = [...new Set(DATA.states.map(s => s[3]))].sort();
+const SQ = DATA.stateQuarter.map(([k, seq, c, a, p2p, retail, utility, u, m]) => ({k, seq, c, a, p2p, retail, utility, u, m}));
+const DIST = DATA.districts.map(([name, k]) => ({name, k}));
+const DQ_BY_SEQ = new Map();
+for (const [d, seq, c, a, m] of DATA.districtQuarter) {
+  if (!DQ_BY_SEQ.has(seq)) DQ_BY_SEQ.set(seq, []);
+  DQ_BY_SEQ.get(seq).push({d, k: DIST[d].k, c, a, m});
+}
+const state = { region: "All", seq: Q.length, metric: "c" };
+
+function inScope(k) { return state.region === "All" || STATES.get(k).region === state.region; }
+function sum(rows, f) { let s = 0, any = false; for (const r of rows) { const v = f(r); if (v != null) { s += v; any = true; } } return any ? s : null; }
+
+function national() {
+  const out = [];
+  for (let seq = 1; seq <= Q.length; seq++) {
+    const rows = SQ.filter(r => r.seq === seq && inScope(r.k));
+    const c = sum(rows, r => r.c), a = sum(rows, r => r.a);
+    const p2p = sum(rows, r => r.p2p), retail = sum(rows, r => r.retail), utility = sum(rows, r => r.utility);
+    const cat = (p2p || 0) + (retail || 0) + (utility || 0);
+    out.push({seq, label: Q[seq - 1], c, a, atv: a * 1e7 / c, p2p, retail, utility,
+              ms: ((retail || 0) + (utility || 0)) / cat, u: sum(rows, r => r.u), m: sum(rows, r => r.m)});
+  }
+  return out;
+}
+function concentration() {
+  const out = [];
+  for (let seq = 1; seq <= Q.length; seq++) {
+    const rows = (DQ_BY_SEQ.get(seq) || []).filter(r => inScope(r.k));
+    const byC = rows.map(r => r.c).sort((x, y) => y - x);
+    const tot = byC.reduce((s, v) => s + v, 0);
+    const top10 = byC.slice(0, 10).reduce((s, v) => s + v, 0) / tot;
+    const ms = rows.filter(r => r.m != null).map(r => r.m).sort((x, y) => y - x);
+    const n10 = Math.max(1, Math.ceil(ms.length * 0.10));
+    const mtot = ms.reduce((s, v) => s + v, 0);
+    out.push({label: Q[seq - 1], top10, mtop: ms.length ? ms.slice(0, n10).reduce((s, v) => s + v, 0) / mtot : null});
+  }
+  return out;
+}
+
+// ---------- tooltip (textContent only: labels are data) ----------
+const tip = $("#tip");
+function showTip(evt, title, rows) {
+  tip.replaceChildren();
+  const t = document.createElement("div"); t.className = "t"; t.textContent = title; tip.append(t);
+  for (const r of rows) {
+    const row = document.createElement("div"); row.className = "r";
+    const b = document.createElement("b"); b.textContent = r.value;
+    const sp = document.createElement("span");
+    if (r.color) { const k = document.createElement("i"); k.className = "k"; k.style.background = r.color; sp.append(k); }
+    sp.append(document.createTextNode(r.label || ""));
+    row.append(b, sp); tip.append(row);
+  }
+  tip.style.display = "block";
+  const x = evt.clientX ?? (evt.target.getBoundingClientRect().left + 10), y = evt.clientY ?? evt.target.getBoundingClientRect().top;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + "px";
+  tip.style.top = Math.max(8, y - h - 10) + "px";
+}
+const hideTip = () => { tip.style.display = "none"; };
+
+// ---------- svg helpers ----------
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.append(e);
+  return e;
+}
+function text(parent, x, y, str, attrs = {}) { const t = el("text", {x, y, ...attrs}, parent); t.textContent = str; return t; }
+// row labels longer than the gutter are shortened; the full name stays in the tooltip and table
+const short = (s, n = 26) => s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s;
+function niceTicks(max, n = 4) {
+  if (!(max > 0)) return [0, 1];
+  const raw = max / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const ticks = []; for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(v);
+  if (ticks[ticks.length - 1] < max) ticks.push(ticks[ticks.length - 1] + step);
+  return ticks;
+}
+// column with 4px rounded data-end, square at the baseline
+function colPath(x, y, w, h, r = 4) {
+  r = Math.min(r, h, w / 2); if (h <= 0) return "";
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+function barPath(x, y, w, h, r = 4) {
+  r = Math.min(r, w, h / 2); if (w <= 0) return "";
+  return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+}
+function frame(container, height, m) {
+  container.replaceChildren();
+  const W = Math.max(280, container.clientWidth);
+  const svg = el("svg", {width: W, height, viewBox: `0 0 ${W} ${height}`, role: "img"}, container);
+  return {svg, W, H: height, iw: W - m.l - m.r, ih: height - m.t - m.b, m};
+}
+function yAxis(f, ticks, ys, fmt) {
+  for (const t of ticks) {
+    const y = f.m.t + ys(t);
+    el("line", {x1: f.m.l, x2: f.m.l + f.iw, y1: y, y2: y, stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1, "shape-rendering": "crispEdges"}, f.svg);
+    text(f.svg, f.m.l - 8, y + 4, fmt(t), {"text-anchor": "end"});
+  }
+}
+function xLabels(f, labels, xs, every) {
+  const last = labels.length - 1;
+  labels.forEach((l, i) => { if ((i % every === 0 && last - i >= every / 2 + 1) || i === last) text(f.svg, f.m.l + xs(i), f.H - 8, l, {"text-anchor": "middle"}); });
+}
+function table(container, headers, rows) {
+  const t = document.createElement("table"), thead = t.createTHead().insertRow();
+  headers.forEach(h => { const th = document.createElement("th"); th.textContent = h; thead.append(th); });
+  const tb = t.createTBody();
+  rows.forEach(r => { const tr = tb.insertRow(); r.forEach(v => { tr.insertCell().textContent = v; }); });
+  container.replaceChildren(t);
+}
+function legend(node, items) {
+  node.replaceChildren();
+  items.forEach(([label, color, kind]) => {
+    const s = document.createElement("span"), i = document.createElement("i");
+    if (kind === "line") i.className = "line"; i.style.background = color; s.append(i, document.createTextNode(label)); node.append(s);
+  });
+}
+
+// ---------- charts ----------
+function columnChart(container, rows, {value, fmtAxis, fmtVal, label, highlight}) {
+  const f = frame(container, 240, {t: 12, r: 8, b: 28, l: 56});
+  const max = Math.max(...rows.map(value)), ticks = niceTicks(max), top = ticks[ticks.length - 1];
+  const ys = v => f.ih - v / top * f.ih, band = f.iw / rows.length, bw = Math.min(24, band - 2);
+  yAxis(f, ticks, ys, fmtAxis);
+  rows.forEach((r, i) => {
+    const v = value(r), x = f.m.l + i * band + (band - bw) / 2, y = f.m.t + ys(v);
+    const p = el("path", {d: colPath(x, y, bw, f.ih - ys(v)), fill: css("--series-1"), opacity: highlight == null || highlight === i ? 1 : 0.45}, f.svg);
+    const hit = el("rect", {x: f.m.l + i * band, y: f.m.t, width: band, height: f.ih, fill: "transparent", tabindex: 0, "aria-label": `${r.label}: ${fmtVal(v)}`}, f.svg);
+    const on = e => { p.setAttribute("fill-opacity", 0.8); showTip(e, r.label, [{value: fmtVal(v), label, color: css("--series-1")}]); };
+    const off = () => { p.setAttribute("fill-opacity", 1); hideTip(); };
+    hit.addEventListener("pointermove", on); hit.addEventListener("focus", on);
+    hit.addEventListener("pointerleave", off); hit.addEventListener("blur", off);
+  });
+  xLabels(f, rows.map(r => r.label), i => i * band + band / 2, 4);
+  const li = rows.length - 1, lv = value(rows[li]);
+  text(f.svg, f.m.l + li * band + band / 2, f.m.t + ys(lv) - 6, fmtVal(lv), {"text-anchor": "end", class: "lbl"});
+}
+
+function lineChart(container, rows, series, {fmtAxis, fmtVal, height = 240, endLabels = true, minZero = true}) {
+  const f = frame(container, height, {t: 16, r: endLabels ? 64 : 12, b: 28, l: 56});
+  const vals = rows.flatMap(r => series.map(s => s.value(r))).filter(v => v != null && isFinite(v));
+  const ticks = niceTicks(Math.max(...vals)), top = ticks[ticks.length - 1];
+  const ys = v => f.ih - v / top * f.ih, xs = i => rows.length === 1 ? f.iw / 2 : i / (rows.length - 1) * f.iw;
+  yAxis(f, ticks, ys, fmtAxis);
+  for (const s of series) {
+    let d = "", pen = false;
+    rows.forEach((r, i) => { const v = s.value(r); if (v == null || !isFinite(v)) { pen = false; return; }
+      d += (pen ? "L" : "M") + (f.m.l + xs(i)) + "," + (f.m.t + ys(v)); pen = true; });
+    el("path", {d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, f.svg);
+    const li = rows.map(s.value).findLastIndex(v => v != null && isFinite(v));
+    if (li >= 0) {
+      el("circle", {cx: f.m.l + xs(li), cy: f.m.t + ys(s.value(rows[li])), r: 4, fill: s.color, stroke: css("--surface-1"), "stroke-width": 2}, f.svg);
+      if (endLabels) text(f.svg, f.m.l + xs(li) + 8, f.m.t + ys(s.value(rows[li])) + 4, fmtVal(s.value(rows[li])), {class: "lbl"});
+    }
+  }
+  xLabels(f, rows.map(r => r.label), xs, 4);
+  // crosshair layer
+  const cross = el("line", {y1: f.m.t, y2: f.m.t + f.ih, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden"}, f.svg);
+  const dots = series.map(s => el("circle", {r: 4, fill: s.color, stroke: css("--surface-1"), "stroke-width": 2, visibility: "hidden"}, f.svg));
+  const hit = el("rect", {x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: "transparent", tabindex: 0, "aria-label": "Chart; use arrow keys"}, f.svg);
+  let idx = rows.length - 1;
+  const show = (i, e) => {
+    idx = Math.max(0, Math.min(rows.length - 1, i));
+    const x = f.m.l + xs(idx); cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+    series.forEach((s, j) => { const v = s.value(rows[idx]); const ok = v != null && isFinite(v);
+      dots[j].setAttribute("visibility", ok ? "visible" : "hidden"); if (ok) { dots[j].setAttribute("cx", x); dots[j].setAttribute("cy", f.m.t + ys(v)); } });
+    const r = hit.getBoundingClientRect();
+    showTip(e || {clientX: r.left + xs(idx), clientY: r.top + 20}, rows[idx].label, series.map(s => ({value: fmtVal(s.value(rows[idx])), label: s.name, color: s.color})));
+  };
+  hit.addEventListener("pointermove", e => { const r = hit.getBoundingClientRect(); show(Math.round((e.clientX - r.left) / r.width * (rows.length - 1)), e); });
+  hit.addEventListener("keydown", e => { if (e.key === "ArrowLeft") show(idx - 1); if (e.key === "ArrowRight") show(idx + 1); });
+  hit.addEventListener("focus", () => show(idx));
+  const off = () => { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); hideTip(); };
+  hit.addEventListener("pointerleave", off); hit.addEventListener("blur", off);
+}
+
+function stackedShare(container, rows, parts) {
+  const f = frame(container, 240, {t: 12, r: 8, b: 28, l: 44});
+  const ys = v => f.ih - v * f.ih, band = f.iw / rows.length, bw = Math.min(24, band - 2), GAP = 2;
+  yAxis(f, [0, 0.25, 0.5, 0.75, 1], ys, v => (v * 100) + "%");
+  rows.forEach((r, i) => {
+    const tot = parts.reduce((s, p) => s + (p.value(r) || 0), 0); let acc = 0;
+    const x = f.m.l + i * band + (band - bw) / 2, segs = [];
+    parts.forEach((p, j) => {
+      const share = (p.value(r) || 0) / tot, y0 = f.m.t + ys(acc + share);
+      const isTop = j === parts.length - 1, full = share * f.ih;
+      // 2px surface gap above every segment except the top one (which carries the 4px rounded data-end)
+      segs.push(isTop ? el("path", {d: colPath(x, y0, bw, full), fill: p.color}, f.svg)
+                      : el("rect", {x, y: y0 + GAP, width: bw, height: Math.max(0, full - GAP), fill: p.color}, f.svg));
+      acc += share;
+    });
+    const hit = el("rect", {x: f.m.l + i * band, y: f.m.t, width: band, height: f.ih, fill: "transparent", tabindex: 0}, f.svg);
+    const on = e => { segs.forEach(s => s.setAttribute("fill-opacity", 0.8));
+      showTip(e, r.label, parts.slice().reverse().map(p => ({value: fmtPct((p.value(r) || 0) / tot), label: p.name, color: p.color}))); };
+    const off = () => { segs.forEach(s => s.setAttribute("fill-opacity", 1)); hideTip(); };
+    hit.addEventListener("pointermove", on); hit.addEventListener("focus", on); hit.addEventListener("pointerleave", off); hit.addEventListener("blur", off);
+  });
+  xLabels(f, rows.map(r => r.label), i => i * band + band / 2, 4);
+}
+
+function hbar(container, rows, {fmtVal, rowH = 22}) {
+  const labelW = 170, f = frame(container, rows.length * rowH + 8, {t: 4, r: 72, b: 4, l: labelW});
+  const vals = rows.map(r => r.v).filter(v => v != null && isFinite(v));
+  const min = Math.min(0, ...vals), max = Math.max(0, ...vals), span = (max - min) || 1;
+  const xs = v => (v - min) / span * f.iw, x0 = f.m.l + xs(0), bh = 14;
+  el("line", {x1: x0, x2: x0, y1: f.m.t, y2: f.H - f.m.b, stroke: css("--axis"), "stroke-width": 1}, f.svg);
+  rows.forEach((r, i) => {
+    const y = f.m.t + i * rowH + (rowH - bh) / 2;
+    text(f.svg, f.m.l - 8, y + bh - 3, short(r.name), {"text-anchor": "end", class: "lbl"});
+    if (r.v == null || !isFinite(r.v)) { text(f.svg, x0 + 6, y + bh - 3, "no data"); return; }
+    const w = Math.abs(xs(r.v) - xs(0));
+    // negative bars mirror the rounded end to the left of the baseline
+    const p = el("path", {d: barPath(x0, y, w, bh), fill: css("--series-1"),
+      transform: r.v < 0 ? `translate(${2 * x0},0) scale(-1,1)` : ""}, f.svg);
+    text(f.svg, r.v >= 0 ? x0 + w + 6 : x0 - w - 6, y + bh - 3, fmtVal(r.v), {"text-anchor": r.v >= 0 ? "start" : "end"});
+    const hit = el("rect", {x: 0, y: f.m.t + i * rowH, width: f.W, height: rowH, fill: "transparent", tabindex: 0}, f.svg);
+    const on = e => { p.setAttribute("fill-opacity", 0.8); showTip(e, r.name, r.tip || [{value: fmtVal(r.v), label: ""}]); };
+    const off = () => { p.setAttribute("fill-opacity", 1); hideTip(); };
+    hit.addEventListener("pointermove", on); hit.addEventListener("focus", on); hit.addEventListener("pointerleave", off); hit.addEventListener("blur", off);
+  });
+}
+
+function heatmap(container, rowsLabels, cols, grid, fmtVal) {
+  const rowH = 18, labelW = 170, f = frame(container, rowsLabels.length * rowH + 28, {t: 4, r: 8, b: 24, l: labelW});
+  const vals = grid.flat().filter(v => v != null).sort((a, b) => a - b);
+  const steps = 7, q = k => vals[Math.min(vals.length - 1, Math.floor(k / steps * vals.length))];
+  const bounds = Array.from({length: steps - 1}, (_, k) => q(k + 1));
+  const bin = v => bounds.findIndex(b => v < b) === -1 ? steps - 1 : bounds.findIndex(b => v < b);
+  const cw = f.iw / cols.length, GAP = 2;
+  rowsLabels.forEach((rl, i) => {
+    text(f.svg, f.m.l - 8, f.m.t + i * rowH + rowH - 5, short(rl), {"text-anchor": "end", class: "lbl"});
+    cols.forEach((c, j) => {
+      const v = grid[i][j]; const x = f.m.l + j * cw, y = f.m.t + i * rowH;
+      const cell = el("rect", {x: x + GAP / 2, y: y + GAP / 2, width: cw - GAP, height: rowH - GAP, rx: 2,
+        fill: v == null ? "transparent" : css(`--seq-${bin(v)}`), stroke: v == null ? css("--grid") : "none", tabindex: 0}, f.svg);
+      const on = e => { cell.setAttribute("opacity", 0.8); showTip(e, `${rl} · ${c}`, [{value: v == null ? "no data" : fmtVal(v), label: "txns per user"}]); };
+      const off = () => { cell.setAttribute("opacity", 1); hideTip(); };
+      cell.addEventListener("pointermove", on); cell.addEventListener("focus", on); cell.addEventListener("pointerleave", off); cell.addEventListener("blur", off);
+    });
+  });
+  cols.forEach((c, j) => text(f.svg, f.m.l + j * cw + cw / 2, f.H - 8, c, {"text-anchor": "middle"}));
+  const sc = $("#hm-scale"); sc.replaceChildren(document.createTextNode("Fewer "));
+  for (let k = 0; k < steps; k++) { const i = document.createElement("i"); i.style.background = css(`--seq-${k}`); sc.append(i); }
+  sc.append(document.createTextNode(` More   (bins are septiles: ${fmtNum(vals[0], 0)} – ${fmtNum(vals[vals.length - 1], 0)})`));
+}
+
+// ---------- status icons (icon + label, never colour alone) ----------
+function statusBadge(status) {
+  const span = document.createElement("span"); span.className = "status";
+  const svg = el("svg", {width: 14, height: 14, viewBox: "0 0 14 14", "aria-hidden": "true"});
+  const color = status === "PASS" ? css("--good") : status === "WARN" ? css("--warning") : css("--critical");
+  if (status === "PASS") { el("circle", {cx: 7, cy: 7, r: 7, fill: color}, svg); el("path", {d: "M4 7.2l2 2 4-4.4", stroke: "#fff", "stroke-width": 1.8, fill: "none", "stroke-linecap": "round"}, svg); }
+  else if (status === "WARN") { el("path", {d: "M7 1L13.5 13H.5Z", fill: color}, svg); el("path", {d: "M7 5.5v3.5M7 10.6v.4", stroke: "#0b0b0b", "stroke-width": 1.6, "stroke-linecap": "round"}, svg); }
+  else { el("circle", {cx: 7, cy: 7, r: 7, fill: color}, svg); el("path", {d: "M4.5 4.5l5 5M9.5 4.5l-5 5", stroke: "#fff", "stroke-width": 1.8, "stroke-linecap": "round"}, svg); }
+  span.append(svg, document.createTextNode(status === "PASS" ? "Pass" : status === "WARN" ? "Warning" : "Fail"));
+  return span;
+}
+
+// ---------- render ----------
+function delta(node, cur, prev, kind) {
+  node.replaceChildren();
+  if (cur == null || prev == null || !isFinite(cur) || !isFinite(prev) || prev === 0) { node.textContent = "No comparison available"; return; }
+  const d = kind === "pp" ? (cur - prev) * 100 : (cur / prev - 1) * 100;
+  const b = document.createElement("span"); b.className = d >= 0 ? "up" : "down";
+  b.textContent = (d >= 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1) + (kind === "pp" ? " pp" : "%");
+  node.append(b, document.createTextNode(" vs " + Q[state.seq - 5]));
+}
+
+function render() {
+  const nat = national(), cur = nat[state.seq - 1], prev = nat[state.seq - 5];
+  const scope = state.region === "All" ? "India" : state.region + " region";
+  $("#subtitle").textContent = `PhonePe Pulse · ${DATA.meta.files.toLocaleString("en-IN")} source files · ${Q[0]} to ${Q[Q.length - 1]} · ${DATA.states.length} states and UTs · ${DATA.meta.districts} districts`;
+
+  // KPIs
+  const tiles = [
+    ["hero", `Transactions, ${scope}, ${cur.label}`, fmtCount(cur.c), cur.c, prev && prev.c],
+    ["", "Value", fmtCr(cur.a), cur.a, prev && prev.a],
+    ["", "Avg transaction value", fmtINR(cur.atv), cur.atv, prev && prev.atv],
+    ["", "Merchant payment share", fmtPct(cur.ms), cur.ms, prev && prev.ms, "pp"],
+    ["", "Registered users", fmtCount(cur.u), cur.u, prev && prev.u],
+    ["", "Registered merchants", fmtCount(cur.m), cur.m, prev && prev.m],
+  ];
+  const k = $("#kpis"); k.replaceChildren();
+  for (const [cls, label, value, c, p, kind] of tiles) {
+    const t = document.createElement("div"); t.className = "tile " + cls;
+    const l = document.createElement("div"); l.className = "label"; l.textContent = label;
+    const v = document.createElement("div"); v.className = "value"; v.textContent = value;
+    const d = document.createElement("div"); d.className = "delta"; delta(d, c, p, kind);
+    t.append(l, v, d); k.append(t);
+  }
+
+  const card = n => $(`[data-chart="${n}"]`);
+  const s1 = css("--series-1"), s2 = css("--series-2"), s3 = css("--series-3");
+
+  columnChart($(".chart", card("volume")), nat, {value: r => r.c, fmtAxis: fmtCount, fmtVal: fmtCount, label: "transactions", highlight: state.seq - 1});
+  table($(".tbl", card("volume")), ["Quarter", "Transactions", "Value", "YoY transactions"],
+    nat.map((r, i) => [r.label, fmtCount(r.c), fmtCr(r.a), i >= 4 ? fmtPct(r.c / nat[i - 4].c - 1) : "–"]));
+
+  lineChart($(".chart", card("atv")), nat, [{name: "Avg transaction value", color: s1, value: r => r.atv}], {fmtAxis: v => "₹" + fmtNum(v, 0), fmtVal: fmtINR});
+  table($(".tbl", card("atv")), ["Quarter", "Avg transaction value"], nat.map(r => [r.label, fmtINR(r.atv)]));
+
+  const parts = [{name: "P2P", color: s1, value: r => r.p2p}, {name: "Retail (P2M)", color: s2, value: r => r.retail}, {name: "Utility (P2M)", color: s3, value: r => r.utility}];
+  legend($("#mix-legend"), parts.map(p => [p.name, p.color]));
+  stackedShare($(".chart", card("mix")), nat, parts);
+  table($(".tbl", card("mix")), ["Quarter", "P2P", "Retail", "Utility", "Merchant share"],
+    nat.map(r => { const t = (r.p2p || 0) + (r.retail || 0) + (r.utility || 0); return [r.label, fmtPct(r.p2p / t), fmtPct(r.retail / t), fmtPct((r.utility || 0) / t), fmtPct(r.ms)]; }));
+
+  const conc = concentration();
+  const cs = [{name: "Top 10 districts' share of transactions", color: s1, value: r => r.top10},
+              {name: "Top 10% of districts' share of merchants", color: s2, value: r => r.mtop}];
+  legend($("#conc-legend"), cs.map(s => [s.name, s.color, "line"]));
+  lineChart($(".chart", card("conc")), conc, cs, {fmtAxis: v => Math.round(v * 100) + "%", fmtVal: v => fmtPct(v)});
+  table($(".tbl", card("conc")), ["Quarter", cs[0].name, cs[1].name], conc.map(r => [r.label, fmtPct(r.top10), fmtPct(r.mtop)]));
+
+  // states
+  const metricDefs = {
+    c: ["Transactions", r => r.c, fmtCount], a: ["Value", r => r.a, fmtCr], atv: ["Avg transaction value", r => r.a * 1e7 / r.c, fmtINR],
+    ms: ["Merchant payment share", r => ((r.retail || 0) + (r.utility || 0)) / ((r.p2p || 0) + (r.retail || 0) + (r.utility || 0)), v => fmtPct(v)],
+    yoy: ["YoY growth", (r, p) => p ? r.c / p.c - 1 : null, v => fmtPct(v)], tpu: ["Transactions per registered user", r => r.c / r.u, v => fmtNum(v)],
+  };
+  const [mName, mFn, mFmt] = metricDefs[state.metric];
+  const prevBy = new Map(SQ.filter(r => r.seq === state.seq - 4).map(r => [r.k, r]));
+  const srows = SQ.filter(r => r.seq === state.seq && inScope(r.k)).map(r => {
+    const s = STATES.get(r.k), v = mFn(r, prevBy.get(r.k));
+    return {name: s.name, v, raw: r, tip: [{value: mFmt(v), label: mName}, {value: fmtCount(r.c), label: "transactions"}, {value: s.region, label: "region"}]};
+  }).sort((a, b) => (b.v ?? -Infinity) - (a.v ?? -Infinity));
+  $("#states-sub").textContent = `${mName}, ${Q[state.seq - 1]}, ranked`;
+  hbar($(".chart", card("states")), srows, {fmtVal: mFmt});
+  table($(".tbl", card("states")), ["State / UT", "Region", "Transactions", "Value", "Avg value", "Merchant share", "YoY", "Txns per user"],
+    srows.map(r => { const x = r.raw, p = prevBy.get(x.k); return [r.name, STATES.get(x.k).region, fmtCount(x.c), fmtCr(x.a), fmtINR(metricDefs.atv[1](x)),
+      fmtPct(metricDefs.ms[1](x)), p ? fmtPct(x.c / p.c - 1) : "–", fmtNum(x.c / x.u)]; }));
+
+  // districts
+  const drows = (DQ_BY_SEQ.get(state.seq) || []).filter(r => inScope(r.k)).sort((a, b) => b.c - a.c);
+  const dtot = drows.reduce((s, r) => s + r.c, 0);
+  const top = drows.slice(0, 20).map(r => ({name: DIST[r.d].name, v: r.c, r,
+    tip: [{value: fmtCount(r.c), label: "transactions"}, {value: fmtPct(r.c / dtot), label: `of ${scope}`}, {value: fmtINR(r.a * 1e7 / r.c), label: "avg value"}, {value: STATES.get(r.k).name, label: ""}]}));
+  $("#districts-sub").textContent = `${Q[state.seq - 1]} · top 20 hold ${fmtPct(top.reduce((s, r) => s + r.v, 0) / dtot)} of ${scope} transactions`;
+  hbar($(".chart", card("districts")), top, {fmtVal: fmtCount});
+  table($(".tbl", card("districts")), ["District", "State", "Transactions", "Share", "Value", "Avg value"],
+    top.map(t => [t.name, STATES.get(t.r.k).name, fmtCount(t.r.c), fmtPct(t.r.c / dtot), fmtCr(t.r.a), fmtINR(t.r.a * 1e7 / t.r.c)]));
+
+  // heatmap
+  const years = [...new Set(Q.map(q => q.slice(0, 4)))];
+  const lastSeqOfYear = years.map(y => Math.max(...Q.map((q, i) => q.startsWith(y) ? i + 1 : 0)));
+  const hStates = [...STATES.values()].filter(s => inScope(s.k));
+  const latestTpu = s => { const r = SQ.find(x => x.k === s.k && x.seq === Q.length); return r ? r.c / r.u : 0; };
+  hStates.sort((a, b) => latestTpu(b) - latestTpu(a));
+  const grid = hStates.map(s => lastSeqOfYear.map(seq => { const r = SQ.find(x => x.k === s.k && x.seq === seq); return r && r.u ? r.c / r.u : null; }));
+  heatmap($(".chart", card("heat")), hStates.map(s => s.name), years, grid, v => fmtNum(v));
+  table($(".tbl", card("heat")), ["State / UT", ...years], hStates.map((s, i) => [s.name, ...grid[i].map(v => fmtNum(v))]));
+
+  // DQ table
+  const dq = $("#dq"), t = document.createElement("table"), h = t.createTHead().insertRow();
+  ["Status", "Category", "Check", "Severity", "Failed rows", "Description"].forEach(x => { const th = document.createElement("th"); th.textContent = x; h.append(th); });
+  const tb = t.createTBody();
+  DATA.dq.forEach(c => { const tr = tb.insertRow(); tr.insertCell().append(statusBadge(c.status));
+    [c.category.replace("_", " "), c.check_name, c.severity, c.failed_rows.toLocaleString("en-IN"), c.description].forEach(v => { tr.insertCell().textContent = v; }); });
+  [...t.querySelectorAll("td, th")].forEach(n => { if (n.cellIndex !== 4) n.style.textAlign = "left"; });
+  const counts = DATA.dq.reduce((m, c) => (m[c.status] = (m[c.status] || 0) + 1, m), {});
+  const summary = document.createElement("p"); summary.className = "sub";
+  summary.textContent = `${DATA.dq.length} checks: ${counts.PASS || 0} passed, ${counts.WARN || 0} warnings, ${counts.FAIL || 0} failed.`;
+  dq.replaceChildren(summary, t);
+}
+
+// ---------- controls ----------
+const fr = $("#f-region"), fq = $("#f-quarter");
+["All", ...REGIONS].forEach(r => { const o = document.createElement("option"); o.value = r; o.textContent = r === "All" ? "All India" : r; fr.append(o); });
+Q.forEach((q, i) => { if (i < 4) return; const o = document.createElement("option"); o.value = i + 1; o.textContent = q; fq.append(o); });
+fq.value = Q.length;
+fr.addEventListener("change", () => { state.region = fr.value; render(); });
+fq.addEventListener("change", () => { state.seq = +fq.value; render(); });
+$("#state-metric").addEventListener("change", e => { state.metric = e.target.value; render(); });
+document.querySelectorAll("[data-table]").forEach(b => b.addEventListener("click", () => {
+  const t = $(".tbl", b.closest(".card")); t.classList.toggle("open"); b.textContent = t.classList.contains("open") ? "Hide table" : "Table"; }));
+$("#theme-btn").addEventListener("click", () => {
+  const root = document.documentElement, dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark"; render(); });
+let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+render();
+</script>
+</body>
+</html>
